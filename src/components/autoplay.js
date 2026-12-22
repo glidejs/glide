@@ -10,6 +10,8 @@ export default function (Glide, Components, Events) {
    * @type {EventsBinder}
    */
   const Binder = new EventsBinder()
+  let hovering = false
+  let swiping = false
 
   const Autoplay = {
     /**
@@ -88,12 +90,14 @@ export default function (Glide, Components, Events) {
      */
     bind () {
       Binder.on('mouseover', Components.Html.root, () => {
+        hovering = true
         if (this._e) {
           this.stop()
         }
       })
 
       Binder.on('mouseout', Components.Html.root, () => {
+        hovering = false
         if (this._e) {
           this.start()
         }
@@ -107,6 +111,7 @@ export default function (Glide, Components, Events) {
      */
     unbind () {
       Binder.off(['mouseover', 'mouseout'], Components.Html.root)
+      hovering = false
     }
   }
 
@@ -147,6 +152,25 @@ export default function (Glide, Components, Events) {
    */
   Events.on(['run.before', 'swipe.start', 'update'], () => {
     Autoplay.stop()
+  })
+
+  Events.on('swipe.start', () => {
+    swiping = true
+  })
+
+  Events.on('swipe.end', () => {
+    swiping = false
+  })
+
+  // Restart the timer only when a breakpoint changes the autoplay setting.
+  Events.on('breakpoints.change', ({ previous }) => {
+    if (previous.autoplay !== Glide.settings.autoplay) {
+      Autoplay.stop()
+
+      if (!hovering && !swiping) {
+        Autoplay.start()
+      }
+    }
   })
 
   Events.on(['pause', 'destroy'], () => {

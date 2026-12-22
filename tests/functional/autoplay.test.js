@@ -42,3 +42,103 @@ describe('Glide initialized with `autoplay`', () => {
     }, 500)
   })
 })
+
+describe('Autoplay at responsive breakpoints', () => {
+  let glide
+  let matchMedia
+  let narrow
+
+  beforeEach(() => {
+    jest.useFakeTimers()
+    document.body.innerHTML = html
+    narrow = false
+    matchMedia = window.matchMedia
+    window.matchMedia = () => ({ matches: narrow })
+  })
+
+  afterEach(() => {
+    glide.destroy()
+    window.matchMedia = matchMedia
+    jest.clearAllTimers()
+    jest.useRealTimers()
+  })
+
+  function resize (isNarrow) {
+    narrow = isNarrow
+    window.dispatchEvent(new window.Event('resize'))
+  }
+
+  test('starts and stops autoplay when crossing a breakpoint', () => {
+    glide = new Glide('#glide', {
+      autoplay: false,
+      breakpoints: { 600: { autoplay: 500 } }
+    }).mount()
+
+    resize(true)
+    jest.advanceTimersByTime(500)
+    expect(glide.index).toBe(1)
+
+    resize(false)
+    jest.advanceTimersByTime(1000)
+    expect(glide.index).toBe(1)
+  })
+
+  test('immediately switches interval without resetting on an unchanged breakpoint', () => {
+    glide = new Glide('#glide', {
+      autoplay: 10000,
+      breakpoints: { 600: { autoplay: 1000 } }
+    }).mount()
+
+    resize(true)
+    jest.advanceTimersByTime(500)
+    resize(true)
+    jest.advanceTimersByTime(500)
+    expect(glide.index).toBe(1)
+  })
+
+  test('does not resume a manually paused carousel on resize', () => {
+    glide = new Glide('#glide', {
+      autoplay: false,
+      breakpoints: { 600: { autoplay: 500 } }
+    }).mount()
+
+    glide.pause()
+    resize(true)
+    jest.advanceTimersByTime(1000)
+    expect(glide.index).toBe(0)
+  })
+
+  test('waits until mouseout to start autoplay when a breakpoint changes while hovered', () => {
+    glide = new Glide('#glide', {
+      autoplay: false,
+      breakpoints: { 600: { autoplay: 500 } }
+    }).mount()
+
+    const root = document.querySelector('#glide')
+    root.dispatchEvent(new window.MouseEvent('mouseover'))
+    resize(true)
+    jest.advanceTimersByTime(1000)
+    expect(glide.index).toBe(0)
+
+    root.dispatchEvent(new window.MouseEvent('mouseout'))
+    jest.advanceTimersByTime(500)
+    expect(glide.index).toBe(1)
+  })
+
+  test('waits until the active swipe ends before starting autoplay', () => {
+    glide = new Glide('#glide', {
+      autoplay: false,
+      breakpoints: { 600: { autoplay: 500 } }
+    }).mount()
+
+    const wrapper = document.querySelector('.glide__slides')
+    wrapper.dispatchEvent(new window.MouseEvent('mousedown', { clientX: 100 }))
+    resize(true)
+    jest.advanceTimersByTime(1000)
+    expect(glide.index).toBe(0)
+
+    wrapper.dispatchEvent(new window.MouseEvent('mouseup', { clientX: 100 }))
+    jest.advanceTimersByTime(500)
+    expect(glide.index).toBe(1)
+  })
+})

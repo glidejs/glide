@@ -85,7 +85,9 @@ export default function (Glide, Components, Events) {
    * - window resize to update slider
    */
   Binder.on('resize', window, throttle(() => {
+    const previous = Glide.settings
     Glide.settings = mergeOptions(settings, Breakpoints.match(points))
+    Events.emit('breakpoints.change', { previous })
   }, Glide.settings.throttle))
 
   /**

@@ -17,6 +17,7 @@ export default function (Glide, Components, Events) {
    */
   const Binder = new EventsBinder()
 
+  let onSwipeMove
   let swipeSin = 0
   let swipeStartX = 0
   let swipeStartY = 0
@@ -98,7 +99,7 @@ export default function (Glide, Components, Events) {
      */
     end (event) {
       if (!Glide.disabled) {
-        const { perSwipe, touchAngle, classes } = Glide.settings
+        const { perSwipe, touchAngle } = Glide.settings
 
         const swipe = this.touches(event)
         const threshold = this.threshold(event)
@@ -116,8 +117,6 @@ export default function (Glide, Components, Events) {
           // While swipe don't reach distance apply previous transform.
           Components.Move.make()
         }
-
-        Components.Html.root.classList.remove(classes.dragging)
 
         this.unbindSwipeMove()
         this.unbindSwipeEnd()
@@ -163,9 +162,11 @@ export default function (Glide, Components, Events) {
      * @return {Void}
      */
     bindSwipeMove () {
-      Binder.on(MOVE_EVENTS, Components.Html.wrapper, throttle((event) => {
+      onSwipeMove = throttle((event) => {
         this.move(event)
-      }, Glide.settings.throttle), capture)
+      }, Glide.settings.throttle)
+
+      Binder.on(MOVE_EVENTS, Components.Html.wrapper, onSwipeMove, capture)
     },
 
     /**
@@ -175,6 +176,13 @@ export default function (Glide, Components, Events) {
      */
     unbindSwipeMove () {
       Binder.off(MOVE_EVENTS, Components.Html.wrapper, capture)
+
+      // A trailing move would shift the slides again after the swipe ends.
+      if (onSwipeMove) {
+        onSwipeMove.cancel()
+        onSwipeMove = null
+        Components.Html.root.classList.remove(Glide.settings.classes.dragging)
+      }
     },
 
     /**

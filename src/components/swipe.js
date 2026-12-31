@@ -21,6 +21,7 @@ export default function (Glide, Components, Events) {
   let swipeStartX = 0
   let swipeStartY = 0
   let disabled = false
+  let preventClick = false
   const capture = (supportsPassive) ? { passive: true } : false
 
   const Swipe = {
@@ -40,6 +41,9 @@ export default function (Glide, Components, Events) {
      * @return {Void}
      */
     start (event) {
+      // Some browsers don't dispatch a click after a drag.
+      preventClick = false
+
       if (!disabled && !Glide.disabled) {
         this.disable()
 
@@ -108,10 +112,10 @@ export default function (Glide, Components, Events) {
 
         this.enable()
 
-        if (swipeDistance > threshold && swipeDeg < touchAngle) {
-          Components.Run.make(Components.Direction.resolve(`${perSwipe}<`))
-        } else if (swipeDistance < -threshold && swipeDeg < touchAngle) {
-          Components.Run.make(Components.Direction.resolve(`${perSwipe}>`))
+        if (Math.abs(swipeDistance) > threshold && swipeDeg < touchAngle) {
+          const direction = swipeDistance > 0 ? '<' : '>'
+          preventClick = event.type === 'mouseup' && event.button === 0
+          Components.Run.make(Components.Direction.resolve(`${perSwipe}${direction}`))
         } else {
           // While swipe don't reach distance apply previous transform.
           Components.Move.make()
@@ -144,6 +148,15 @@ export default function (Glide, Components, Events) {
         Binder.on(START_EVENTS[1], Components.Html.wrapper, (event) => {
           this.start(event)
         }, capture)
+
+        // Catch the mouse click before it reaches handlers inside the slide.
+        Binder.on('click', Components.Html.wrapper, (event) => {
+          if (preventClick && event.detail > 0) {
+            preventClick = false
+            event.stopPropagation()
+            event.preventDefault()
+          }
+        }, true)
       }
     },
 
@@ -155,6 +168,7 @@ export default function (Glide, Components, Events) {
     unbindSwipeStart () {
       Binder.off(START_EVENTS[0], Components.Html.wrapper, capture)
       Binder.off(START_EVENTS[1], Components.Html.wrapper, capture)
+      Binder.off('click', Components.Html.wrapper, true)
     },
 
     /**
